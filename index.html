@@ -39,7 +39,11 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .topo .quem { display: grid; gap: 1px; min-width: 0; }
 .topo .quem b { font: 600 13.5px/1.2 "IBM Plex Sans", sans-serif; }
 .topo .quem span { font-size: 12.5px; opacity: .88; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.pausa { margin-left: auto; pointer-events: auto; width: 38px; height: 38px; border-radius: 50%; border: 1px solid rgba(255, 255, 255, .5); background: rgba(0, 0, 0, .2); display: grid; place-items: center; }
+.botoes { margin-left: auto; display: flex; gap: 10px; pointer-events: auto; }
+.som { pointer-events: auto; width: 38px; height: 38px; border-radius: 50%; border: 1px solid rgba(255, 255, 255, .5); background: rgba(0, 0, 0, .2); display: grid; place-items: center; }
+.som svg { width: 18px; height: 18px; }
+.som[aria-pressed="true"] { background: #fff; border-color: #fff; }
+.pausa { pointer-events: auto; width: 38px; height: 38px; border-radius: 50%; border: 1px solid rgba(255, 255, 255, .5); background: rgba(0, 0, 0, .2); display: grid; place-items: center; }
 .pausa svg { width: 16px; height: 16px; }
 
 /* ---------- slides ---------- */
@@ -219,9 +223,9 @@ button { font: inherit; color: inherit; cursor: pointer; }
   .abertura .lead { font-size: 15px; }
   .nesta { padding: 12px 14px; }
   .nesta li { font-size: 14px; }
-  .slide.feat { display: flex; flex-direction: column; padding: calc(74px + env(safe-area-inset-top, 0px)) 16px calc(16px + env(safe-area-inset-bottom, 0px)); }
+  .slide.feat { display: flex; flex-direction: column; align-items: stretch; padding: calc(74px + env(safe-area-inset-top, 0px)) 16px calc(16px + env(safe-area-inset-bottom, 0px)); }
   .feat .cena { display: contents; }
-  .estagio { order: 0; flex: none; height: clamp(140px, 26dvh, 290px); max-height: none; border-radius: 20px; margin-bottom: 14px; }
+  .estagio { order: 0; flex: 1 1 0; min-height: 110px; max-height: none; border-radius: 20px; margin-bottom: 14px; }
   .selo { padding: 12px 14px 0; }
   .fase { gap: 6px; }
   .fase .pf { font-size: 10.5px; padding: 6px 13px; }
@@ -231,7 +235,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
   .feat .txt > .pilulas { order: 1; }
   .feat .txt > h2 { order: 2; }
   .feat .txt > .entrega { order: 3; flex: none; }
-  .valorP { order: 4; margin-top: 10px; flex: 1 1 0; min-height: 0; overflow: hidden; }
+  .valorP { order: 4; margin-top: 10px; flex: none; height: 152px; overflow: hidden; }
   .feat .txt > .t-base { order: 5; flex: none; }
   .feat .pilulas { margin-bottom: 8px; gap: 6px; }
   .feat .pilulas .pil:not(:first-child) { display: none; }
@@ -243,11 +247,13 @@ button { font: inherit; color: inherit; cursor: pointer; }
   .feat .t-base { margin-top: 12px; gap: 12px; }
   .feat .t-base .btn-claro { min-height: 38px; padding: 7px 16px; font-size: 13.5px; }
   .feat .pub { font-size: 12px; }
-  .valorP q, .valorP .vpo { margin-top: 8px; font-size: 14.5px; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
-  .assin { margin-top: 8px; gap: 10px; }
-  .assin .av { width: 30px; height: 30px; font-size: 12px; }
-  .assin .nm { font-size: 13px; }
-  .assin .cg { font-size: 12px; }
+  .valorP q, .valorP .vpo { margin-top: 8px; font-size: 14px; line-height: 1.3; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; }
+  .assin { margin-top: 6px; }
+  .assin .av { display: none; }
+  .assin > div:last-child { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 6px; }
+  .assin .nm { font-size: 12.5px; }
+  .assin .cg { font-size: 12px; margin-top: 0; }
+  .assin .cg::before { content: "· "; }
   .fecho { padding: calc(80px + env(safe-area-inset-top, 0px)) 22px calc(30px + env(safe-area-inset-bottom, 0px)); }
   .folha { top: auto; bottom: 0; left: 0; transform: none; width: 100%; max-height: 86dvh; border-radius: 22px 22px 0 0; padding: 22px 20px calc(18px + env(safe-area-inset-bottom, 0px)); animation: sobe .25s ease-out; }
   #folhaPilulas { margin: 0 44px 12px 0; gap: 6px; }
@@ -262,11 +268,16 @@ button { font: inherit; color: inherit; cursor: pointer; }
   .previa { left: 50%; transform: translateX(-50%); }
 }
 @media (max-width: 899px) and (max-height: 700px) {
-  .feat .lab { display: none; }
+  .entrega .lab { display: none; }
+  .feat .entrega { background: none; border: 0; padding: 0 2px; }
   .entrega p { margin-top: 0; height: 4.2em; -webkit-line-clamp: 3; }
-  .valorP q, .valorP .vpo { margin-top: 0; -webkit-line-clamp: 3; }
-  .assin { display: none; }
   .fase .frase { font-size: 12px; }
+  .estagio { min-height: 150px; }
+  .tela { min-height: 70px; }
+}
+@media (max-width: 899px) and (max-height: 620px) {
+  .fase .frase { display: none; }
+  .estagio { min-height: 112px; }
 }
 @keyframes sobe { from { transform: translateY(40px); opacity: .4; } to { transform: none; opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .slide { transition: none; } .folha { animation: none; } }
@@ -297,6 +308,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 <div class="toast" id="toast" role="status"></div>
 <script>
 window.__DATA = {"fonte": "remoto"};
+window.__SOM = "trilha.mp3";
 </script>
 <script>
 (function () {
@@ -639,6 +651,79 @@ window.__DATA = {"fonte": "remoto"};
     fn(x);
   }
 
+
+  /* ================= som: a trilha do vídeo em loop e os plins de cada bloco ================= */
+  var SOM = { ctx: null, buf: null, src: null, mestre: null, ligado: false, carregando: false, bt: null };
+  var ICO_MUDO = '<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" fill="#fff"/><path d="M16 9.5l5 5M21 9.5l-5 5"/></svg>';
+  var ICO_SOM = '<svg viewBox="0 0 24 24" fill="none" stroke="#16171C" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" fill="#16171C"/><path d="M15.5 9a4.2 4.2 0 0 1 0 6M18.2 6.6a7.6 7.6 0 0 1 0 10.8"/></svg>';
+  function lerSom() {
+    var url = window.__SOM || "";
+    if (/^data:/.test(url)) {
+      var bin = atob(url.slice(url.indexOf(",") + 1)), u8 = new Uint8Array(bin.length);
+      for (var i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+      return Promise.resolve(u8.buffer);
+    }
+    return fetch(url).then(function (r) { if (!r.ok) throw new Error("som"); return r.arrayBuffer(); });
+  }
+  function decodificar(ab) { return new Promise(function (ok, erro) { var p = SOM.ctx.decodeAudioData(ab, ok, erro); if (p && p.then) p.then(ok, erro); }); }
+  function tocarTrilha() {
+    if (!SOM.buf || SOM.src) return;
+    var b = SOM.buf, sobra = Math.max(0, b.length - Math.round(38.4 * b.sampleRate)), ini = Math.min(sobra, 1105) / b.sampleRate;   // pula o atraso do codificador mp3
+    var src = SOM.ctx.createBufferSource(), g = SOM.ctx.createGain();
+    src.buffer = b; src.loop = true; src.loopStart = ini; src.loopEnd = Math.min(b.duration, ini + 38.4);
+    g.gain.value = .55; src.connect(g); g.connect(SOM.mestre);
+    src.start(0, ini); SOM.src = src;
+  }
+  function ligarSom() {
+    try {
+      if (!SOM.ctx) {
+        var AC = window.AudioContext || window.webkitAudioContext;
+        SOM.ctx = new AC(); SOM.mestre = SOM.ctx.createGain(); SOM.mestre.gain.value = 0; SOM.mestre.connect(SOM.ctx.destination);
+      }
+      SOM.ligado = true; marcarSom();
+      SOM.ctx.resume();
+      var agora = SOM.ctx.currentTime;
+      SOM.mestre.gain.cancelScheduledValues(agora); SOM.mestre.gain.setValueAtTime(SOM.mestre.gain.value, agora); SOM.mestre.gain.linearRampToValueAtTime(1, agora + 1.2);
+      if (SOM.buf) tocarTrilha();
+      else if (!SOM.carregando) {
+        SOM.carregando = true;
+        lerSom().then(decodificar).then(function (b) { SOM.buf = b; SOM.carregando = false; if (SOM.ligado) tocarTrilha(); })
+          .catch(function () { SOM.carregando = false; SOM.ligado = false; marcarSom(); toast("Não consegui carregar a música."); });
+      }
+    } catch (e) { SOM.ligado = false; marcarSom(); toast("O navegador não deixou tocar o som."); }
+  }
+  function desligarSom() {
+    SOM.ligado = false; marcarSom();
+    if (!SOM.ctx) return;
+    var agora = SOM.ctx.currentTime;
+    SOM.mestre.gain.cancelScheduledValues(agora); SOM.mestre.gain.setValueAtTime(SOM.mestre.gain.value, agora); SOM.mestre.gain.linearRampToValueAtTime(0, agora + .4);
+    setTimeout(function () { if (!SOM.ligado && SOM.ctx) SOM.ctx.suspend(); }, 450);
+  }
+  function marcarSom() {
+    if (!SOM.bt) return;
+    SOM.bt.innerHTML = SOM.ligado ? ICO_SOM : ICO_MUDO;
+    SOM.bt.setAttribute("aria-pressed", String(SOM.ligado));
+    SOM.bt.setAttribute("aria-label", SOM.ligado ? "Desligar som" : "Ligar som");
+  }
+  // segue a pausa: parado pela pausa ou com a aba escondida, o som espera
+  function somAcompanha() {
+    if (!SOM.ctx || !SOM.ligado) return;
+    var dormir = state.pausado || document.hidden;
+    if (dormir && SOM.ctx.state === "running") SOM.ctx.suspend();
+    else if (!dormir && SOM.ctx.state === "suspended") SOM.ctx.resume();
+  }
+  // plim, como os acentos do vídeo: seno com harmônicos que morrem rápido
+  function plim(nota) {
+    if (!SOM.ligado || !SOM.ctx || SOM.ctx.state !== "running") return;
+    var c = SOM.ctx, t0 = c.currentTime + .01, f = 440 * Math.pow(2, (nota - 69) / 12);
+    [[1, 1, 4.5], [2, .35, 9], [3, .12, 14]].forEach(function (h) {
+      var o = c.createOscillator(), g = c.createGain();
+      o.type = "sine"; o.frequency.value = f * h[0];
+      g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(.16 * h[1], t0 + .004); g.gain.exponentialRampToValueAtTime(.0001, t0 + 4.6 / h[2]);
+      o.connect(g); g.connect(SOM.mestre); o.start(t0); o.stop(t0 + 4.6 / h[2] + .05);
+    });
+  }
+
   /* ================= slides ================= */
   var ARTIA = { role: "group", "aria-roledescription": "slide" };
   function slideAbertura(ed) {
@@ -666,6 +751,7 @@ window.__DATA = {"fonte": "remoto"};
     s.append(bloco, hero);
     return {
       el: s, dur: DUR.abertura,
+      marcas: function () { return [[.6, 72], [1.3, 76], [2.0, 79]]; },
       desenhar: function (t, modo) {
         var th = modo === "pronto" ? 99 : t;
         aplicarItens(itens, th);
@@ -728,6 +814,7 @@ window.__DATA = {"fonte": "remoto"};
     var anim = CENAS[vid.cena] || cenaGenerica;
     return {
       el: s, dur: DUR.entrega,
+      marcas: function (d) { return [[d ? .15 : .4, 79], [d ? .75 : 2.4, 81], [VIRA, 84]]; },
       desenhar: function (t, modo) {
         var th = modo === "pronto" ? 99 : t;
         aplicarItens(itens, th);
@@ -773,7 +860,7 @@ window.__DATA = {"fonte": "remoto"};
       entra(itens, el("p", { class: "chama", text: "Compartilhe as novidades com a sua equipe" }), .9, 18),
       entra(itens, el("div", { class: "link" }, el("span", { text: SITE_TXT }), copiar), 1.9, 16),
       entra(itens, acoes, 2.4, 12));
-    return { el: s, dur: DUR.fecho, desenhar: function (t, modo) { aplicarItens(itens, modo === "pronto" ? 99 : t); } };
+    return { el: s, dur: DUR.fecho, marcas: function () { return [[.3, 76], [.9, 79], [1.9, 84]]; }, desenhar: function (t, modo) { aplicarItens(itens, modo === "pronto" ? 99 : t); } };
   }
 
   /* ================= história ================= */
@@ -795,8 +882,11 @@ window.__DATA = {"fonte": "remoto"};
     pausa.addEventListener("click", function (ev) { ev.stopPropagation(); alternarPausa(); });
     state.pausaBt = pausa;
     var per = periodoTxt(ed);
+    var somBt = el("button", { class: "som", type: "button" });
+    somBt.addEventListener("click", function (ev) { ev.stopPropagation(); if (SOM.ligado) desligarSom(); else ligarSom(); });
+    SOM.bt = somBt; marcarSom();
     topo.append(el("div", { class: "marca" }, "Prime", el("span", { text: "Tech" })), el("span", { class: "sep" }),
-      el("div", { class: "quem" }, el("b", { text: NOME }), el("span", { text: per ? "Período de " + per : "" })), pausa);
+      el("div", { class: "quem" }, el("b", { text: NOME }), el("span", { text: per ? "Período de " + per : "" })), el("div", { class: "botoes" }, somBt, pausa));
     $("#msg").hidden = true;
     state.vistos = {};
     state.idx = 0;
@@ -838,7 +928,11 @@ window.__DATA = {"fonte": "remoto"};
     state.ultimo = ts;
     var sl = state.slides[state.idx];
     if (sl) {
-      if (!parado()) state.t += dt;
+      if (!parado()) {
+        var antes = state.t;
+        state.t += dt;
+        if (state.modo === "intro" && sl.marcas) sl.marcas(desktop()).forEach(function (m) { if (antes < m[0] && state.t >= m[0]) plim(m[1]); });
+      }
       sl.desenhar(Math.min(state.t, sl.dur), state.modo);
       var g = state.segs[state.idx];
       if (g) g.style.width = (semAuto() ? 12 : trava(state.t / sl.dur) * 100).toFixed(2) + "%";
@@ -852,6 +946,7 @@ window.__DATA = {"fonte": "remoto"};
       state.pausaBt.innerHTML = state.pausado ? ICO_PLAY : ICO_PAUSA;
       state.pausaBt.setAttribute("aria-label", state.pausado ? "Continuar" : "Pausar");
     }
+    somAcompanha();
   }
 
   /* ================= detalhes ================= */
@@ -940,6 +1035,7 @@ window.__DATA = {"fonte": "remoto"};
   }
   function iniciar() {
     ligar();
+    document.addEventListener("visibilitychange", somAcompanha);
     requestAnimationFrame(quadro);
     var fonte = window.__DATA && window.__DATA.fonte;
     if (fonte === "embutido") {
