@@ -235,7 +235,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
   .feat .txt > .pilulas { order: 1; }
   .feat .txt > h2 { order: 2; }
   .feat .txt > .entrega { order: 3; flex: none; }
-  .valorP { order: 4; margin-top: 10px; flex: none; height: 152px; overflow: hidden; }
+  .valorP { order: 4; margin-top: 10px; flex: none; height: 162px; overflow: hidden; }
   .feat .txt > .t-base { order: 5; flex: none; }
   .feat .pilulas { margin-bottom: 8px; gap: 6px; }
   .feat .pilulas .pil:not(:first-child) { display: none; }
@@ -248,8 +248,8 @@ button { font: inherit; color: inherit; cursor: pointer; }
   .feat .t-base .btn-claro { min-height: 38px; padding: 7px 16px; font-size: 13.5px; }
   .feat .pub { font-size: 12px; }
   .valorP q, .valorP .vpo { margin-top: 8px; font-size: 14px; line-height: 1.3; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; }
-  .assin { margin-top: 6px; }
-  .assin .av { display: none; }
+  .assin { margin-top: 6px; gap: 8px; }
+  .assin .av { width: 26px; height: 26px; font-size: 10.5px; }
   .assin > div:last-child { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 6px; }
   .assin .nm { font-size: 12.5px; }
   .assin .cg { font-size: 12px; margin-top: 0; }
@@ -653,7 +653,7 @@ window.__SOM = "trilha.mp3";
 
 
   /* ================= som: a trilha do vídeo em loop e os plins de cada bloco ================= */
-  var SOM = { ctx: null, buf: null, src: null, mestre: null, ligado: false, carregando: false, bt: null };
+  var SOM = { ctx: null, buf: null, src: null, mestre: null, ligado: true, carregando: false, bt: null };
   var ICO_MUDO = '<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" fill="#fff"/><path d="M16 9.5l5 5M21 9.5l-5 5"/></svg>';
   var ICO_SOM = '<svg viewBox="0 0 24 24" fill="none" stroke="#16171C" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" fill="#16171C"/><path d="M15.5 9a4.2 4.2 0 0 1 0 6M18.2 6.6a7.6 7.6 0 0 1 0 10.8"/></svg>';
   function lerSom() {
@@ -1033,9 +1033,17 @@ window.__SOM = "trilha.mp3";
       receber(ed);
     }).catch(function () { if (!state.ed) { var m = $("#msg"); m.hidden = false; m.textContent = "Não consegui carregar as novidades agora. Tente de novo em instantes."; } });
   }
+  // o som vem ligado: tenta tocar ao abrir e, se o navegador segurar, começa no primeiro toque, clique ou tecla
+  function destravarSom(ev) {
+    if (ev && ev.target && ev.target.closest && ev.target.closest(".som")) return;   // o próprio botão de som cuida de si
+    if (!SOM.ligado || state.pausado) return;
+    if (!SOM.ctx || SOM.ctx.state !== "running") ligarSom();
+  }
   function iniciar() {
     ligar();
     document.addEventListener("visibilitychange", somAcompanha);
+    ["pointerdown", "keydown", "touchstart"].forEach(function (tipo) { document.addEventListener(tipo, destravarSom, { capture: true, passive: true }); });
+    ligarSom();
     requestAnimationFrame(quadro);
     var fonte = window.__DATA && window.__DATA.fonte;
     if (fonte === "embutido") {
