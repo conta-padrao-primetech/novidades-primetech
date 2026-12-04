@@ -653,7 +653,11 @@ window.__SOM = "trilha.mp3";
 
 
   /* ================= som: a trilha do vídeo em loop e os plins de cada bloco ================= */
-  var SOM = { ctx: null, buf: null, src: null, mestre: null, ligado: true, carregando: false, bt: null };
+  // O navegador só deixa tocar som depois de um toque, clique ou tecla da pessoa. Por isso:
+  // 1) a música é baixada e decodificada logo ao abrir, sem tocar (OfflineAudioContext não precisa de toque);
+  // 2) no primeiro gesto que o navegador aceita (soltar o dedo, clique, tecla), o som liga na hora, já pronto.
+  var SOM = { ctx: null, buf: null, src: null, mestre: null, ligado: true, bt: null, preparo: null };
+  var LOOP_S = 38.4;
   var ICO_MUDO = '<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" fill="#fff"/><path d="M16 9.5l5 5M21 9.5l-5 5"/></svg>';
   var ICO_SOM = '<svg viewBox="0 0 24 24" fill="none" stroke="#16171C" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" fill="#16171C"/><path d="M15.5 9a4.2 4.2 0 0 1 0 6M18.2 6.6a7.6 7.6 0 0 1 0 10.8"/></svg>';
   function lerSom() {
@@ -665,39 +669,69 @@ window.__SOM = "trilha.mp3";
     }
     return fetch(url).then(function (r) { if (!r.ok) throw new Error("som"); return r.arrayBuffer(); });
   }
-  function decodificar(ab) { return new Promise(function (ok, erro) { var p = SOM.ctx.decodeAudioData(ab, ok, erro); if (p && p.then) p.then(ok, erro); }); }
+  function decodificar(ctx, ab) { return new Promise(function (ok, erro) { var p = ctx.decodeAudioData(ab, ok, erro); if (p && p.then) p.then(ok, erro); }); }
+  function prepararSom() {
+    if (SOM.preparo) return SOM.preparo;
+    SOM.preparo = lerSom().then(function (ab) {
+      var OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+      var off = OAC ? new OAC(2, 44100, 44100) : null;
+      return off ? decodificar(off, ab) : ab;   // sem OfflineAudioContext, decodifica depois, no contexto de verdade
+    }).then(function (b) { SOM.buf = b; return b; });
+    SOM.preparo.catch(function () { SOM.preparo = null; });
+    return SOM.preparo;
+  }
+  function criarContexto() {
+    if (SOM.ctx) return;
+    try { if (navigator.audioSession) navigator.audioSession.type = "playback"; } catch (e) {}   // iPhone: toca mesmo com a chave do silencioso
+    var AC = window.AudioContext || window.webkitAudioContext;
+    SOM.ctx = new AC();
+    SOM.mestre = SOM.ctx.createGain(); SOM.mestre.gain.value = 0; SOM.mestre.connect(SOM.ctx.destination);
+  }
   function tocarTrilha() {
-    if (!SOM.buf || SOM.src) return;
-    var b = SOM.buf, sobra = Math.max(0, b.length - Math.round(38.4 * b.sampleRate)), ini = Math.min(sobra, 1105) / b.sampleRate;   // pula o atraso do codificador mp3
-    var src = SOM.ctx.createBufferSource(), g = SOM.ctx.createGain();
-    src.buffer = b; src.loop = true; src.loopStart = ini; src.loopEnd = Math.min(b.duration, ini + 38.4);
-    g.gain.value = .55; src.connect(g); g.connect(SOM.mestre);
-    src.start(0, ini); SOM.src = src;
+    if (SOM.src || !SOM.ctx || !SOM.buf) return;
+    var go = function (b) {
+      if (SOM.src) return;
+      SOM.buf = b;
+      var sobra = Math.max(0, b.length - Math.round(LOOP_S * b.sampleRate)), ini = Math.min(sobra, 1105) / b.sampleRate;   // pula o atraso do codificador mp3, se o navegador não pular
+      var src = SOM.ctx.createBufferSource(), g = SOM.ctx.createGain();
+      src.buffer = b; src.loop = true; src.loopStart = ini; src.loopEnd = Math.min(b.duration, ini + LOOP_S);
+      g.gain.value = .55; src.connect(g); g.connect(SOM.mestre);
+      src.start(0, ini); SOM.src = src;
+    };
+    if (SOM.buf instanceof ArrayBuffer) decodificar(SOM.ctx, SOM.buf).then(go); else go(SOM.buf);
   }
-  function ligarSom() {
+  function rampa(alvo, seg) {
+    var g = SOM.mestre.gain, agora = SOM.ctx.currentTime;
+    g.cancelScheduledValues(agora); g.setValueAtTime(g.value, agora); g.linearRampToValueAtTime(alvo, agora + seg);
+  }
+  // iPhones mais antigos: tocar um silêncio num elemento de áudio, dentro do gesto, tira o som do modo que obedece à chave do silencioso
+  var SILENCIO = "data:audio/wav;base64,UklGRkQDAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YSADAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==";
+  function destravarMidia() {
+    if (SOM.midiaOk) return;
+    SOM.midiaOk = true;
+    try { var a = new Audio(SILENCIO); a.setAttribute("playsinline", ""); var pr = a.play(); if (pr && pr.catch) pr.catch(function () { SOM.midiaOk = false; }); } catch (e) { SOM.midiaOk = false; }
+  }
+  // chamada sempre de dentro de um gesto da pessoa
+  function acordarSom() {
+    if (!SOM.ligado || state.pausado || document.hidden) return;
     try {
-      if (!SOM.ctx) {
-        var AC = window.AudioContext || window.webkitAudioContext;
-        SOM.ctx = new AC(); SOM.mestre = SOM.ctx.createGain(); SOM.mestre.gain.value = 0; SOM.mestre.connect(SOM.ctx.destination);
-      }
-      SOM.ligado = true; marcarSom();
-      SOM.ctx.resume();
-      var agora = SOM.ctx.currentTime;
-      SOM.mestre.gain.cancelScheduledValues(agora); SOM.mestre.gain.setValueAtTime(SOM.mestre.gain.value, agora); SOM.mestre.gain.linearRampToValueAtTime(1, agora + 1.2);
-      if (SOM.buf) tocarTrilha();
-      else if (!SOM.carregando) {
-        SOM.carregando = true;
-        lerSom().then(decodificar).then(function (b) { SOM.buf = b; SOM.carregando = false; if (SOM.ligado) tocarTrilha(); })
-          .catch(function () { SOM.carregando = false; SOM.ligado = false; marcarSom(); toast("Não consegui carregar a música."); });
-      }
-    } catch (e) { SOM.ligado = false; marcarSom(); toast("O navegador não deixou tocar o som."); }
+      destravarMidia();
+      criarContexto();
+      var p = SOM.ctx.state !== "running" ? SOM.ctx.resume() : null;
+      var seguir = function () {
+        if (!SOM.ligado) return;
+        rampa(1, .35);
+        if (SOM.buf) tocarTrilha(); else prepararSom().then(function () { if (SOM.ligado) tocarTrilha(); }, function () { toast("Não consegui carregar a música."); });
+      };
+      if (p && p.then) p.then(seguir, function () {}); else seguir();
+    } catch (e) {}
   }
+  function ligarSom() { SOM.ligado = true; marcarSom(); acordarSom(); }
   function desligarSom() {
     SOM.ligado = false; marcarSom();
     if (!SOM.ctx) return;
-    var agora = SOM.ctx.currentTime;
-    SOM.mestre.gain.cancelScheduledValues(agora); SOM.mestre.gain.setValueAtTime(SOM.mestre.gain.value, agora); SOM.mestre.gain.linearRampToValueAtTime(0, agora + .4);
-    setTimeout(function () { if (!SOM.ligado && SOM.ctx) SOM.ctx.suspend(); }, 450);
+    rampa(0, .3);
+    setTimeout(function () { if (!SOM.ligado && SOM.ctx) SOM.ctx.suspend(); }, 350);
   }
   function marcarSom() {
     if (!SOM.bt) return;
@@ -705,12 +739,17 @@ window.__SOM = "trilha.mp3";
     SOM.bt.setAttribute("aria-pressed", String(SOM.ligado));
     SOM.bt.setAttribute("aria-label", SOM.ligado ? "Desligar som" : "Ligar som");
   }
-  // segue a pausa: parado pela pausa ou com a aba escondida, o som espera
+  // segue a pausa: com o botão de pausa ou com a aba escondida, o som espera
   function somAcompanha() {
     if (!SOM.ctx || !SOM.ligado) return;
     var dormir = state.pausado || document.hidden;
     if (dormir && SOM.ctx.state === "running") SOM.ctx.suspend();
-    else if (!dormir && SOM.ctx.state === "suspended") SOM.ctx.resume();
+    else if (!dormir && SOM.ctx.state !== "running") SOM.ctx.resume().then(function () { rampa(1, .3); tocarTrilha(); }, function () {});
+  }
+  // gestos que o navegador aceita para liberar o som (no celular, o toque libera ao soltar o dedo)
+  function gestoLibera(ev) {
+    if (ev && ev.target && ev.target.closest && ev.target.closest(".som")) return;   // o botão de som cuida de si
+    if (!SOM.ctx || SOM.ctx.state !== "running" || !SOM.src) acordarSom();
   }
   // plim, como os acentos do vídeo: seno com harmônicos que morrem rápido
   function plim(nota) {
@@ -883,7 +922,7 @@ window.__SOM = "trilha.mp3";
     state.pausaBt = pausa;
     var per = periodoTxt(ed);
     var somBt = el("button", { class: "som", type: "button" });
-    somBt.addEventListener("click", function (ev) { ev.stopPropagation(); if (SOM.ligado) desligarSom(); else ligarSom(); });
+    somBt.addEventListener("click", function (ev) { ev.stopPropagation(); if (SOM.ligado && SOM.ctx && SOM.ctx.state === "running" && SOM.src) desligarSom(); else ligarSom(); });
     SOM.bt = somBt; marcarSom();
     topo.append(el("div", { class: "marca" }, "Prime", el("span", { text: "Tech" })), el("span", { class: "sep" }),
       el("div", { class: "quem" }, el("b", { text: NOME }), el("span", { text: per ? "Período de " + per : "" })), el("div", { class: "botoes" }, somBt, pausa));
@@ -1033,17 +1072,11 @@ window.__SOM = "trilha.mp3";
       receber(ed);
     }).catch(function () { if (!state.ed) { var m = $("#msg"); m.hidden = false; m.textContent = "Não consegui carregar as novidades agora. Tente de novo em instantes."; } });
   }
-  // o som vem ligado: tenta tocar ao abrir e, se o navegador segurar, começa no primeiro toque, clique ou tecla
-  function destravarSom(ev) {
-    if (ev && ev.target && ev.target.closest && ev.target.closest(".som")) return;   // o próprio botão de som cuida de si
-    if (!SOM.ligado || state.pausado) return;
-    if (!SOM.ctx || SOM.ctx.state !== "running") ligarSom();
-  }
   function iniciar() {
     ligar();
     document.addEventListener("visibilitychange", somAcompanha);
-    ["pointerdown", "keydown", "touchstart"].forEach(function (tipo) { document.addEventListener(tipo, destravarSom, { capture: true, passive: true }); });
-    ligarSom();
+    ["pointerdown", "pointerup", "touchend", "click", "keydown"].forEach(function (tipo) { document.addEventListener(tipo, gestoLibera, { capture: true, passive: true }); });
+    prepararSom().catch(function () {});
     requestAnimationFrame(quadro);
     var fonte = window.__DATA && window.__DATA.fonte;
     if (fonte === "embutido") {
