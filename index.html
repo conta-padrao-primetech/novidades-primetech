@@ -641,7 +641,11 @@ window.__SOM = "trilha.mp3";
       var yy = et.py + 108 + i * 62, aceso = Math.floor((t * .85) % nop) === i;
       x.fillStyle = aceso ? "rgba(255,255,255,.26)" : "rgba(255,255,255,.08)"; arred(x, et.px + 20, yy - 24, et.w - 40, 48, 15); x.fill();
       if (aceso) { x.fillStyle = "#fff"; x.beginPath(); x.arc(et.px + 44, yy, 7, 0, 7); x.fill(); }
-      texto(x, { px: et.px + (aceso ? 64 : 42), py: yy + 1, txt: o, tam: 26, peso: aceso ? 600 : 400, cor: aceso ? "#fff" : B.meio });
+      var esq = et.px + (aceso ? 64 : 42), cabeO = et.px + et.w - 22 - esq, tamO = 26;
+      x.save();
+      while (tamO > 17) { x.font = (aceso ? 600 : 400) + " " + tamO + "px " + FAM; if (x.measureText(o).width <= cabeO) break; tamO -= 1; }
+      x.restore();
+      texto(x, { px: esq, py: yy + 1, txt: corta(x, o, cabeO, tamO, aceso ? 600 : 400), tam: tamO, peso: aceso ? 600 : 400, cor: aceso ? "#fff" : B.meio });
     });
     var dots = pontosFluxo(t, et, cxs, destinos), conta = destinos.map(function () { return 0; });
     dots.forEach(function (d) { if (d.chegou) conta[d.dest]++; });
