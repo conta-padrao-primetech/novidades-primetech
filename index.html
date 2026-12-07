@@ -492,153 +492,327 @@ window.__SOM = "trilha.mp3";
     x.restore();
   }
   function ficha(x, o) {
-    var w = 176, h = 46;
-    x.save(); x.translate(o.cx, o.cy); x.rotate(o.giro || 0); x.globalAlpha = o.alpha == null ? 1 : o.alpha;
+    var h = 46, rot = o.txt || "Solicitação";
+    x.save(); x.font = "600 19px " + FAM;
+    var w = Math.max(150, Math.min(300, x.measureText(rot).width + 54));
+    x.translate(o.cx, o.cy); x.rotate(o.giro || 0); x.globalAlpha = o.alpha == null ? 1 : o.alpha;
     x.fillStyle = "rgba(0,0,0,.14)"; arred(x, -w / 2 + 1, -h / 2 + 5, w, h, h * .36); x.fill();
     x.fillStyle = "rgba(255,255,255,.94)"; arred(x, -w / 2, -h / 2, w, h, h * .36); x.fill();
     x.fillStyle = "#16171C"; arred(x, -w / 2, -h / 2, h * .3, h, h * .15); x.fill();
-    texto(x, { px: -w / 2 + h * .62, py: 1, txt: "Solicitação", tam: 19, peso: 600, cor: "#16171C" });
+    texto(x, { px: -w / 2 + h * .62, py: 1, txt: o.txt || "Solicitação", tam: 19, peso: 600, cor: "#16171C" });
     x.restore();
   }
 
-  /* --- cena fluxo-bot: o associado passa pelo menu e sai por um de dois caminhos --- */
-  var M1 = { px: 250, py: 100, w: 330, h: 290 }, S1 = { px: 690, w: 350, h: 160, yA: 30, yB: 300 }, EIXO = 245;
-  function pontos1(t) {
-    var out = [], ini = 1.0, passo = .74, d1 = 1.05, pausa = .45, d2 = 1.2, tot = d1 + pausa + d2, nmax = Math.floor((t - ini) / passo);
+  /* ================= motor de cenas =================
+     A animação de cada entrega vem descrita nos dados, no campo video.cena.
+     Pode ser um objeto (formato atual, montado a partir do card) ou um dos
+     nomes antigos, que viram o mesmo objeto logo abaixo. Nada aqui é
+     específico de uma entrega: o que muda é só o que vem nos dados. */
+
+  var EIXO = 245;
+  var PRONTAS = {
+    "fluxo-bot": {
+      tipo: "fluxo", origem: "ASSOCIADO",
+      etapa: { titulo: "MENU DO BOT", opcoes: ["Abrir sinistro", "Acompanhar", "Carro reserva"] },
+      destinos: [
+        { rotulo: "Resolve no app e no site", icone: "certo", antes: 0, depois: 80 },
+        { rotulo: "Vai ao atendente", icone: "pessoa", antes: 100, depois: 20 }
+      ]
+    },
+    "distribuicao-regra": {
+      tipo: "distribuicao", item: "Solicitação",
+      regra: { titulo: "REGRA DE HABILITAÇÃO", criterios: ["regional · processo ·", "tipo · faixa de valor"] },
+      alvos: ["Operador 1", "Operador 2", "Operador 3", "Operador 4", "Operador 5"],
+      bloqueados: [3], marcador: "relogio", legenda: "carga por operador"
+    },
+    "generica": { tipo: "passos" }
+  };
+  function daCena(cena) {
+    if (!cena) return { tipo: "passos" };
+    if (typeof cena === "string") return PRONTAS[cena] || { tipo: "passos" };
+    return cena;
+  }
+  function lis(v, max) { v = Array.isArray(v) ? v : []; return max ? v.slice(0, max) : v; }
+  function simbolo(x, nome, cx, cy, r, c) {
+    if (nome === "certo") return certo(x, cx, cy, r, c);
+    if (nome === "x" || nome === "bloqueio") return cruz(x, cx, cy, r, c);
+    if (nome === "relogio") return relogio(x, cx, cy, r, c);
+    if (nome === "app" || nome === "tela") {
+      x.save(); x.strokeStyle = c; x.lineWidth = r * .16; x.lineJoin = "round";
+      arred(x, cx - r * .42, cy - r * .58, r * .84, r * 1.16, r * .18); x.stroke();
+      x.beginPath(); x.moveTo(cx - r * .2, cy + r * .36); x.lineTo(cx + r * .2, cy + r * .36); x.stroke(); x.restore(); return;
+    }
+    if (nome === "papel" || nome === "doc") {
+      x.save(); x.strokeStyle = c; x.lineWidth = r * .16; x.lineJoin = "round";
+      arred(x, cx - r * .4, cy - r * .54, r * .8, r * 1.08, r * .14); x.stroke();
+      x.beginPath(); x.moveTo(cx - r * .18, cy - r * .16); x.lineTo(cx + r * .18, cy - r * .16);
+      x.moveTo(cx - r * .18, cy + r * .14); x.lineTo(cx + r * .18, cy + r * .14); x.stroke(); x.restore(); return;
+    }
+    x.fillStyle = c; x.beginPath(); x.arc(cx, cy - r * .4, r * .5, 0, 7); x.fill();
+    x.beginPath(); x.arc(cx, cy + r, r * .83, Math.PI, 0); x.fill();
+  }
+  function corta(x, txt, larg, tam, peso) {   // encurta o texto até caber na largura
+    x.save(); x.font = (peso || 600) + " " + tam + "px " + FAM;
+    var s = String(txt);
+    if (x.measureText(s).width > larg) {
+      while (s.length > 1 && x.measureText(s + "…").width > larg) s = s.slice(0, -1);
+      s = s.replace(/[ ·]+$/, "") + "…";
+    }
+    x.restore(); return s;
+  }
+  function titulo2(x, px, py, txt, cor) {   // título curto em caixa alta, em até duas linhas
+    var ps = String(txt).split(/\s+/), l1 = ps[0] || "", l2 = ps.slice(1).join(" ");
+    if (!l2 && l1.length > 13) { l2 = l1.slice(11); l1 = l1.slice(0, 11); }
+    texto(x, { px: px, py: py, txt: l1.toUpperCase(), tam: 22, peso: 700, cor: cor, esp: 2.4 });
+    if (l2) texto(x, { px: px, py: py + 28, txt: l2.toUpperCase(), tam: 22, peso: 700, cor: cor, esp: 2.4 });
+  }
+
+  /* --- fluxo: o que entra passa por uma etapa e sai por um dos caminhos --- */
+  function casas(destinos, depois) {        // dez casas: quantas vão para cada saída
+    var ks = destinos.map(function (d) { var v = depois ? d.depois : d.antes; return v == null ? null : Number(v); });
+    var soma = 0, faltam = 0;
+    ks.forEach(function (v) { if (v == null) faltam++; else soma += v; });
+    if (faltam) { var resto = Math.max(0, 100 - soma) / faltam; ks = ks.map(function (v) { return v == null ? resto : v; }); soma = 100; }
+    if (!soma) { ks = ks.map(function () { return 1; }); soma = ks.length; }
+    var out = [], acc = 0;
+    ks.forEach(function (v, i) { acc += v / soma * 10; while (out.length < Math.round(acc) && out.length < 10) out.push(i); });
+    while (out.length < 10) out.push(ks.length - 1);
+    return out;
+  }
+  function caixasSaida(n) {
+    var h = Math.min(160, Math.max(94, (430 - (n - 1) * 24) / n)), g = n > 1 ? (430 - n * h) / (n - 1) : 0, out = [];
+    for (var i = 0; i < n; i++) out.push({ px: 690, w: 350, h: h, py: 30 + i * (h + g) });
+    return out;
+  }
+  function pontosFluxo(t, et, cxs, destinos) {
+    var out = [], ini = 1.0, passo = .74, d1 = 1.05, pausa = .45, d2 = 1.2, tot = d1 + pausa + d2;
+    var a = casas(destinos, false), b = casas(destinos, true), nmax = Math.floor((t - ini) / passo);
     for (var i = 0; i <= nmax; i++) {
       var ti = ini + i * passo;
       if (ti > VIRA - .75 && ti < VIRA + .5) continue;
-      var dest = ti < VIRA ? "B" : (i % 5 === 0 ? "B" : "A"), d = t - ti, o = { dest: dest, chegou: d >= tot && d < tot + 18, p: null };
-      if (d < d1) { var u = suave(d / d1); o.p = [108 + u * (M1.px - 6 - 108), EIXO]; }
+      var dest = (ti < VIRA ? a : b)[(i * 3 + 1) % 10], d = t - ti;
+      var o = { dest: dest, chegou: d >= tot && d < tot + 18, p: null };
+      if (d < d1) { var u = suave(d / d1); o.p = [108 + u * (et.px - 6 - 108), EIXO]; }
       else if (d >= d1 + pausa && d < tot) {
-        var u2 = suave((d - d1 - pausa) / d2), a = [M1.px + M1.w, EIXO];
-        o.p = pontoB(a, [a[0] + 92, EIXO], [S1.px, (dest === "A" ? S1.yA : S1.yB) + S1.h / 2], u2);
+        var u2 = suave((d - d1 - pausa) / d2), pa = [et.px + et.w, EIXO], cx = cxs[dest];
+        o.p = pontoB(pa, [pa[0] + 92, EIXO], [cx.px, cx.py + cx.h / 2], u2);
       }
       out.push(o);
     }
     return out;
   }
-  function saida1(x, py, titulo, n, f, ic, t, quando) {
-    var px = S1.px, w = S1.w, h = S1.h, forte = f > .5;
+  function saidaFluxo(x, cx, dado, n, f, t, quando) {
+    var px = cx.px, py = cx.py, w = cx.w, h = cx.h, forte = f > .5;
     x.save();
     var es = 1 + f * .035 + mola(t, quando, .05, 10, 6);
     x.translate(px + w / 2, py + h / 2); x.scale(es, es); x.translate(-(px + w / 2), -(py + h / 2));
     x.fillStyle = "rgba(255,255,255," + (.05 + f * .07).toFixed(3) + ")"; arred(x, px, py, w, h, 28); x.fill();
     x.strokeStyle = "rgba(255,255,255," + (.12 + f * .26).toFixed(3) + ")"; x.lineWidth = 2 + f * 1.4; arred(x, px + 1, py + 1, w - 2, h - 2, 27); x.stroke();
-    var cx = px + 44, cy = py + 48, tinta = forte ? "#16171C" : "rgba(255,255,255,.6)";
+    var ix = px + 44, iy = py + 48, tinta = forte ? "#16171C" : "rgba(255,255,255,.6)";
     x.save(); x.globalAlpha = .45 + f * .55;
-    x.fillStyle = forte ? "#fff" : "rgba(255,255,255,.3)"; arred(x, cx - 22, cy - 22, 44, 44, 14); x.fill();
-    if (ic === "certo") certo(x, cx, cy, 15, tinta);
-    else { x.fillStyle = tinta; x.beginPath(); x.arc(cx, cy - 6, 7.5, 0, 7); x.fill(); x.beginPath(); x.arc(cx, cy + 15, 12.5, Math.PI, 0); x.fill(); }
+    x.fillStyle = forte ? "#fff" : "rgba(255,255,255,.3)"; arred(x, ix - 22, iy - 22, 44, 44, 14); x.fill();
+    simbolo(x, dado.icone, ix, iy - (dado.icone === "certo" ? 0 : 6), 15, tinta);
     x.restore();
-    textoQuebra(x, { px: px + 84, py: cy, txt: titulo, larg: w - 100, tam: 26, peso: 600, cor: forte ? "#fff" : B.fraco, alin: "left", alt: 1.2 });
-    for (var i = 0; i < Math.min(n, 22); i++) bolinha(x, px + 34 + (i % 11) * 27, py + 106 + Math.floor(i / 11) * 28, 9, forte ? "#fff" : "rgba(255,255,255,.35)");
+    textoQuebra(x, { px: px + 84, py: iy, txt: dado.rotulo || "", larg: w - 100, tam: 26, peso: 600, cor: forte ? "#fff" : B.fraco, alin: "left", alt: 1.2 });
+    var cols = 11, linhas = Math.max(1, Math.floor((h - 96) / 28));
+    for (var i = 0; i < Math.min(n, cols * linhas); i++) bolinha(x, px + 34 + (i % cols) * 27, py + 106 + Math.floor(i / cols) * 28, 9, forte ? "#fff" : "rgba(255,255,255,.35)");
     x.restore();
   }
-  function cenaFluxo(x, t) {
+  function cenaFluxo(x, t, s) {
     malha(x);
     var k = suave(trava((t - VIRA) / .6)), depois = t >= VIRA;
-    var saida = [M1.px + M1.w, EIXO], ctl = [saida[0] + 92, EIXO], pA = [S1.px, S1.yA + S1.h / 2], pB = [S1.px, S1.yB + S1.h / 2];
-    trilho(x, [108, EIXO], [180, EIXO], [M1.px, EIXO], { cor: B.trilho, alpha: .9 });
-    trilho(x, saida, ctl, pA, { cor: "rgba(255,255,255,.8)", larg: 3 + k * 2, alpha: .35 + k * .65 });
-    trilho(x, saida, ctl, pB, { cor: "rgba(255,255,255,.8)", larg: 5 - k * 2, alpha: 1 - k * .6 });
-    x.save(); x.translate(60, EIXO); x.rotate(-Math.PI / 2);
-    texto(x, { px: 0, py: 0, txt: "ASSOCIADO", tam: 22, peso: 600, cor: B.fraco, alin: "center", esp: 4 });
-    x.restore();
-    vidro(x, M1.px, M1.py, M1.w, M1.h, 30, true);
-    texto(x, { px: M1.px + 28, py: M1.py + 44, txt: "MENU DO BOT", tam: 23, peso: 700, cor: "#fff", esp: 2.4 });
-    ["Abrir sinistro", "Acompanhar", "Carro reserva"].forEach(function (o, i) {
-      var yy = M1.py + 108 + i * 62, aceso = Math.floor((t * .85) % 3) === i;
-      x.fillStyle = aceso ? "rgba(255,255,255,.26)" : "rgba(255,255,255,.08)"; arred(x, M1.px + 20, yy - 24, M1.w - 40, 48, 15); x.fill();
-      if (aceso) { x.fillStyle = "#fff"; x.beginPath(); x.arc(M1.px + 44, yy, 7, 0, 7); x.fill(); }
-      texto(x, { px: M1.px + (aceso ? 64 : 42), py: yy + 1, txt: o, tam: 27, peso: aceso ? 600 : 400, cor: aceso ? "#fff" : B.meio });
+    var ops = lis((s.etapa || {}).opcoes, 4), nop = Math.max(1, ops.length);
+    var eh = 96 + nop * 62, et = { px: 250, w: 330, h: eh, py: EIXO - eh / 2 };
+    var destinos = lis(s.destinos, 3); if (!destinos.length) destinos = [{ rotulo: "Depois", icone: "certo", antes: 0, depois: 100 }];
+    var cxs = caixasSaida(destinos.length), saida = [et.px + et.w, EIXO], ctl = [saida[0] + 92, EIXO];
+    trilho(x, [108, EIXO], [180, EIXO], [et.px, EIXO], { cor: B.trilho, alpha: .9 });
+    destinos.forEach(function (d, i) {
+      var f = Number(depois ? d.depois : d.antes) || 0, fk = (Number(d.antes) || 0) / 100 + k * ((Number(d.depois) || 0) - (Number(d.antes) || 0)) / 100;
+      trilho(x, saida, ctl, [cxs[i].px, cxs[i].py + cxs[i].h / 2], { cor: "rgba(255,255,255,.8)", larg: 3 + fk * 2.4, alpha: .3 + fk * .7 });
     });
-    var dots = pontos1(t), nA = 0, nB = 0;
-    dots.forEach(function (d) { if (d.chegou) { if (d.dest === "A") nA++; else nB++; } });
-    saida1(x, S1.yA, "Resolve no app e no site", nA, k, "certo", t, VIRA + .3);
-    saida1(x, S1.yB, "Vai ao atendente", nB, 1 - k, "pessoa", t, -99);
+    if (s.origem) {
+      x.save(); x.translate(60, EIXO); x.rotate(-Math.PI / 2);
+      texto(x, { px: 0, py: 0, txt: String(s.origem).toUpperCase(), tam: 22, peso: 600, cor: B.fraco, alin: "center", esp: 4 });
+      x.restore();
+    }
+    vidro(x, et.px, et.py, et.w, et.h, 30, true);
+    texto(x, { px: et.px + 28, py: et.py + 44, txt: String((s.etapa || {}).titulo || "").toUpperCase(), tam: 23, peso: 700, cor: "#fff", esp: 2.4 });
+    ops.forEach(function (o, i) {
+      var yy = et.py + 108 + i * 62, aceso = Math.floor((t * .85) % nop) === i;
+      x.fillStyle = aceso ? "rgba(255,255,255,.26)" : "rgba(255,255,255,.08)"; arred(x, et.px + 20, yy - 24, et.w - 40, 48, 15); x.fill();
+      if (aceso) { x.fillStyle = "#fff"; x.beginPath(); x.arc(et.px + 44, yy, 7, 0, 7); x.fill(); }
+      texto(x, { px: et.px + (aceso ? 64 : 42), py: yy + 1, txt: o, tam: 26, peso: aceso ? 600 : 400, cor: aceso ? "#fff" : B.meio });
+    });
+    var dots = pontosFluxo(t, et, cxs, destinos), conta = destinos.map(function () { return 0; });
+    dots.forEach(function (d) { if (d.chegou) conta[d.dest]++; });
+    destinos.forEach(function (d, i) {
+      var a = (Number(d.antes) || 0) / 100, b = (Number(d.depois) || 0) / 100, f = a + k * (b - a);
+      saidaFluxo(x, cxs[i], d, conta[i], f, t, b > a ? VIRA + .3 : -99);
+    });
     dots.forEach(function (d) {
       if (!d.p) return;
-      x.save(); x.globalAlpha = d.dest === "A" ? 1 : (depois ? .55 : 1);
+      var dd = destinos[d.dest], subiu = (Number(dd.depois) || 0) >= (Number(dd.antes) || 0);
+      x.save(); x.globalAlpha = subiu ? 1 : (depois ? .55 : 1);
       bolinha(x, d.p[0], d.p[1], 12, "#fff", "rgba(255,255,255,.22)");
       x.restore();
     });
   }
 
-  /* --- cena distribuicao-regra: solicitações passam pela regra e pousam nos operadores --- */
-  var OPS = [162, 351, 540, 729, 918], OPW = 170, OPH = 160, OPY = 290, BLOQ = 3;
-  function caindo(t) {
-    var out = [], ini = 1.1, passo = .82, d1 = 1.05, d2 = 1.25, nmax = Math.floor((t - ini) / passo);
+  /* --- distribuição: o que entra passa por uma regra e pousa em um dos alvos --- */
+  function colunas(n) {
+    var marg = 150, passo = n > 1 ? (VW - marg * 2) / (n - 1) : 0, out = [];
+    for (var i = 0; i < n; i++) out.push(n > 1 ? marg + i * passo : VW / 2);
+    return out;
+  }
+  function caindo(t, alvos, bloq) {
+    var out = [], ini = 1.1, passo = .82, d1 = 1.05, d2 = 1.25, n = alvos.length, nmax = Math.floor((t - ini) / passo);
     for (var i = 0; i <= nmax; i++) {
       var ti = ini + i * passo;
       if (ti > VIRA - .9 && ti < VIRA + .5) continue;
-      var op = i % 5;
-      if (ti >= VIRA && op === BLOQ) { op = (i * 7 + 2) % 5; if (op === BLOQ) op = 1; }   // depois da regra, nada cai no operador sem habilitação
-      var d = t - ti, o = { op: op, p: null, giro: 0, alpha: 1, peso: 0 };
-      if (d < d1) { var u = suave(d / d1); o.p = [540 + Math.sin(i * 2.1) * 26 * (1 - u), 34 + u * 88]; o.giro = Math.sin(i * 1.7) * .06 * (1 - u); }
+      var al = i % n;
+      if (ti >= VIRA && bloq.indexOf(al) >= 0) {           // depois da regra, nada cai no alvo bloqueado
+        for (var j = 1; j <= n; j++) { var tent = (al + j) % n; if (bloq.indexOf(tent) < 0) { al = tent; break; } }
+      }
+      var d = t - ti, o = { op: al, p: null, giro: 0, alpha: 1, peso: 0 }, cx = alvos[al];
+      if (d < d1) { var u = suave(d / d1); o.p = [VW / 2 + Math.sin(i * 2.1) * 26 * (1 - u), 34 + u * 88]; o.giro = Math.sin(i * 1.7) * .06 * (1 - u); }
       else if (d < d1 + d2) {
         var u2 = suave((d - d1) / d2);
-        o.p = pontoB([540, 134], [(540 + OPS[op]) / 2, 206], [OPS[op], OPY - 14], u2);
-        o.giro = (OPS[op] - 540) / 3000; o.alpha = 1 - Math.max(0, (u2 - .68) / .32);
+        o.p = pontoB([VW / 2, 134], [(VW / 2 + cx) / 2, 206], [cx, 276], u2);
+        o.giro = (cx - VW / 2) / 3000; o.alpha = 1 - Math.max(0, (u2 - .68) / .32);
       } else { var idade = d - d1 - d2; if (idade < 12) o.peso = 1 - idade / 12; }
       out.push(o);
     }
     return out;
   }
-  function cenaDistrib(x, t) {
+  function cenaDistrib(x, t, s) {
     malha(x);
+    var nomes = lis(s.alvos, 6); if (nomes.length < 2) nomes = ["Fila A", "Fila B"];
+    var xs = colunas(nomes.length), bloq = lis(s.bloqueados).map(Number).filter(function (i) { return i >= 0 && i < nomes.length; });
+    if (bloq.length >= nomes.length) bloq = bloq.slice(0, nomes.length - 1);
+    var ow = Math.min(190, (VW - 120) / nomes.length - 22), oy = 290, oh = 160;
     var depois = t >= VIRA, fk = depois ? suave(faixa(t, VIRA, VIRA + .9)) : 0;
-    funil(x, { cx: 540, topo: 70, w: 430, h: 112, bocaW: 132, alpha: .4 + fk * .6, preenche: fk * .3 });
+    var rg = s.regra || {};
+    funil(x, { cx: VW / 2, topo: 70, w: 430, h: 112, bocaW: 132, alpha: .4 + fk * .6, preenche: fk * .3 });
     x.save(); x.globalAlpha = .4 + fk * .6;
     x.strokeStyle = depois ? "rgba(255,255,255,.55)" : "rgba(255,255,255,.25)"; x.lineWidth = 3; x.lineCap = "round";
     x.beginPath(); x.moveTo(44, 46); x.lineTo(44, 172); x.stroke();
-    texto(x, { px: 66, py: 60, txt: "REGRA DE", tam: 22, peso: 700, cor: depois ? "#fff" : B.fraco, esp: 2.4 });
-    texto(x, { px: 66, py: 88, txt: "HABILITAÇÃO", tam: 22, peso: 700, cor: depois ? "#fff" : B.fraco, esp: 2.4 });
-    texto(x, { px: 66, py: 128, txt: "regional · processo ·", tam: 23, peso: 400, cor: B.meio });
-    texto(x, { px: 66, py: 158, txt: "tipo · faixa de valor", tam: 23, peso: 400, cor: B.meio });
+    titulo2(x, 66, 60, rg.titulo || "REGRA", depois ? "#fff" : B.fraco);
+    lis(rg.criterios, 2).forEach(function (c, i) { texto(x, { px: 66, py: 128 + i * 30, txt: c, tam: 23, peso: 400, cor: B.meio }); });
     x.restore();
-    texto(x, { px: 1034, py: 474, txt: "carga por operador", tam: 22, peso: 600, cor: B.fraco, alin: "right", esp: 1, alpha: suave(faixa(t, VIRA + .8, VIRA + 1.6)) });
-    var fichas = caindo(t), carga = [0, 0, 0, 0, 0];
+    if (s.legenda !== false) texto(x, { px: VW - 46, py: 474, txt: s.legenda || "carga por alvo", tam: 22, peso: 600, cor: B.fraco, alin: "right", esp: 1, alpha: suave(faixa(t, VIRA + .8, VIRA + 1.6)) });
+    var fichas = caindo(t, xs, bloq), carga = nomes.map(function () { return 0; });
     fichas.forEach(function (f) { carga[f.op] += f.peso; });
-    OPS.forEach(function (cx, i) {
-      var bloq = depois && i === BLOQ, px = cx - OPW / 2;
-      vidro(x, px, OPY, OPW, OPH, 26, !bloq);
-      x.save(); x.globalAlpha = bloq ? .45 : 1;
-      x.fillStyle = "rgba(255,255,255,.3)"; x.beginPath(); x.arc(cx, OPY + 46, 26, 0, 7); x.fill();
-      x.fillStyle = "#fff"; x.beginPath(); x.arc(cx, OPY + 38, 9, 0, 7); x.fill(); x.beginPath(); x.arc(cx, OPY + 63, 15, Math.PI, 0); x.fill();
+    xs.forEach(function (cx, i) {
+      var travado = depois && bloq.indexOf(i) >= 0, px = cx - ow / 2;
+      vidro(x, px, oy, ow, oh, 26, !travado);
+      x.save(); x.globalAlpha = travado ? .45 : 1;
+      x.fillStyle = "rgba(255,255,255,.3)"; x.beginPath(); x.arc(cx, oy + 46, 26, 0, 7); x.fill();
+      simbolo(x, s.iconeAlvo || "pessoa", cx, oy + 38, 18, "#fff");
       x.restore();
-      if (bloq) {
+      if (travado) {
         var es = suave(trava((t - VIRA - .25) / .4)) * (1 + mola(t, VIRA + .3, .3, 12, 7));
-        x.save(); x.translate(cx + 24, OPY + 26); x.scale(es, es);
+        x.save(); x.translate(cx + ow / 2 - 61, oy + 26); x.scale(es, es);
         x.fillStyle = "#fff"; x.beginPath(); x.arc(0, 0, 17, 0, 7); x.fill(); cruz(x, 0, 0, 10, "#16171C");
         x.restore();
       }
-      texto(x, { px: cx, py: OPY + 98, txt: "Operador " + (i + 1), tam: 22, peso: 600, cor: bloq ? B.fraco : "#fff", alin: "center" });
-      barra(x, { px: px + 22, py: OPY + 124, w: OPW - 44, h: 15, k: Math.min(1, carga[i] / 2.6), cor: bloq ? "rgba(255,255,255,.22)" : "#fff", fundo: "rgba(255,255,255,.16)" });
+      textoQuebra(x, { px: cx, py: oy + 100, txt: nomes[i], larg: ow - 16, tam: 21, peso: 600, cor: travado ? B.fraco : "#fff", alin: "center", alt: 1.15 });
+      barra(x, { px: px + 22, py: oy + 124, w: ow - 44, h: 15, k: Math.min(1, carga[i] / 2.6), cor: travado ? "rgba(255,255,255,.22)" : "#fff", fundo: "rgba(255,255,255,.16)" });
       var ua = suave(faixa(t, VIRA + 6.6 + i * .16, VIRA + 7.2 + i * .16));
-      if (ua > .01 && !bloq) {
-        x.save(); x.globalAlpha = ua; x.fillStyle = "#fff"; x.beginPath(); x.arc(px + OPW - 26, OPY + 24, 15, 0, 7); x.fill();
-        relogio(x, px + OPW - 26, OPY + 24, 14, "#16171C"); x.restore();
+      if (ua > .01 && !travado && s.marcador) {
+        x.save(); x.globalAlpha = ua; x.fillStyle = "#fff"; x.beginPath(); x.arc(px + ow - 26, oy + 24, 15, 0, 7); x.fill();
+        simbolo(x, s.marcador, px + ow - 26, oy + 24, 14, "#16171C"); x.restore();
       }
     });
-    fichas.forEach(function (f) { if (f.p) ficha(x, { cx: f.p[0], cy: f.p[1], giro: f.giro, alpha: f.alpha }); });
+    fichas.forEach(function (f) { if (f.p) ficha(x, { cx: f.p[0], cy: f.p[1], giro: f.giro, alpha: f.alpha, txt: s.item }); });
   }
 
-  /* --- cena genérica: dois painéis lado a lado, antes e depois --- */
-  function cenaGenerica(x, t) {
+  /* --- tela: uma tela que ganha colunas, campos ou filtros --- */
+  function cenaTela(x, t, s) {
+    malha(x);
+    var k = suave(trava((t - VIRA) / .7)), velhas = lis(s.colunas, 5), novas = lis(s.novas, 3);
+    if (!velhas.length) velhas = ["Item", "Status"];
+    var nt = velhas.length + novas.length, lc = 150, larg = Math.min(900, 120 + nt * lc), px = (VW - larg) / 2, py = 74, alt = 330;
+    x.save(); x.globalAlpha = .96;
+    x.fillStyle = "rgba(255,255,255,.07)"; arred(x, px, py, larg, alt, 24); x.fill();
+    x.strokeStyle = "rgba(255,255,255,.2)"; x.lineWidth = 2; arred(x, px + 1, py + 1, larg - 2, alt - 2, 23); x.stroke();
+    x.fillStyle = "rgba(255,255,255,.1)"; arred(x, px, py, larg, 54, 24); x.fill();
+    x.fillRect(px, py + 34, larg, 20);
+    [0, 1, 2].forEach(function (i) { bolinha(x, px + 30 + i * 22, py + 27, 6.5, "rgba(255,255,255,.4)"); });
+    texto(x, { px: px + 108, py: py + 28, txt: corta(x, s.titulo || "Tela", larg - 150, 23, 600), tam: 23, peso: 600, cor: B.meio });
+    x.restore();
+    var cl = (larg - 60) / nt, cx0 = px + 30, hy = py + 92;
+    x.save(); x.strokeStyle = "rgba(255,255,255,.14)"; x.lineWidth = 1.5;
+    x.beginPath(); x.moveTo(px + 24, hy + 26); x.lineTo(px + larg - 24, hy + 26); x.stroke(); x.restore();
+    velhas.concat(novas).forEach(function (c, i) {
+      var nova = i >= velhas.length, f = nova ? k : 1, dy = nova ? (1 - k) * 26 : 0;
+      if (nova && k > .02) {
+        x.save(); x.globalAlpha = k * (.1 + .12 * (1 + Math.sin(t * 2.2)) / 2);
+        x.fillStyle = "#fff"; arred(x, cx0 + i * cl - 10, hy - 32, cl - 6, alt - 118, 14); x.fill(); x.restore();
+      }
+      var cabe = x.measureText ? (x.save(), x.font = "700 21px " + FAM, x.measureText(c).width <= cl - 16 ? (x.restore(), true) : (x.restore(), false)) : true;
+      if (cabe) texto(x, { px: cx0 + i * cl, py: hy + dy, txt: c, tam: 21, peso: 700, cor: nova ? "#fff" : B.fraco, esp: 1, alpha: f });
+      else textoQuebra(x, { px: cx0 + i * cl, py: hy + dy, txt: c, larg: cl - 14, tam: 19, peso: 700, cor: nova ? "#fff" : B.fraco, alin: "left", alt: 1.15, alpha: f });
+      for (var j = 0; j < 4; j++) {
+        var ly = hy + 62 + j * 52, w = cl - 38 - (j % 3) * 14;
+        x.save(); x.globalAlpha = (nova ? k : .9) * (1 - j * .12);
+        barra(x, { px: cx0 + i * cl, py: ly + dy, w: Math.max(40, w), h: 14, k: 1, cor: nova ? "#fff" : "rgba(255,255,255,.34)", fundo: "rgba(255,255,255,0)" });
+        x.restore();
+      }
+    });
+    if (novas.length) {
+      var al = suave(faixa(t, VIRA + .4, VIRA + 1.2));
+      texto(x, { px: VW / 2, py: py + alt + 36, txt: novas.length === 1 ? "+ 1 informação nova na tela" : "+ " + novas.length + " informações novas na tela", tam: 23, peso: 600, cor: "#fff", alin: "center", alpha: al });
+    }
+  }
+
+  /* --- passos: a sequência encurta, do antes para o depois --- */
+  function cenaPassos(x, t, s) {
     malha(x);
     var k = suave(trava((t - VIRA) / .6));
-    [300, 780].forEach(function (cx, i) {
-      var f = i === 0 ? 1 - k : k, forte = f > .5;
-      x.save(); var es = 1 + f * .04; x.translate(cx, 245); x.scale(es, es); x.translate(-cx, -245);
-      x.fillStyle = "rgba(255,255,255," + (.05 + f * .07).toFixed(3) + ")"; arred(x, cx - 200, 85, 400, 320, 28); x.fill();
-      x.strokeStyle = "rgba(255,255,255," + (.12 + f * .26).toFixed(3) + ")"; x.lineWidth = 2 + f * 1.4; arred(x, cx - 199, 86, 398, 318, 27); x.stroke();
-      texto(x, { px: cx, py: 135, txt: i === 0 ? "ANTES" : "DEPOIS", tam: 24, peso: 700, cor: forte ? "#fff" : B.fraco, alin: "center", esp: 3 });
-      for (var j = 0; j < 4; j++) barra(x, { px: cx - 150, py: 190 + j * 48, w: 300, h: 16, k: i === 0 ? .35 + j * .12 : .75 + j * .06, cor: forte ? "#fff" : "rgba(255,255,255,.3)", fundo: "rgba(255,255,255,.14)" });
+    var a = lis(s.antes, 5), b = lis(s.depois, 5);
+    if (!a.length || !b.length) {                       // sem lista nos dados: dois painéis comparando
+      [300, 780].forEach(function (cx, i) {
+        var f = i === 0 ? 1 - k : k, forte = f > .5;
+        x.save(); var es = 1 + f * .04; x.translate(cx, 245); x.scale(es, es); x.translate(-cx, -245);
+        x.fillStyle = "rgba(255,255,255," + (.05 + f * .07).toFixed(3) + ")"; arred(x, cx - 200, 85, 400, 320, 28); x.fill();
+        x.strokeStyle = "rgba(255,255,255," + (.12 + f * .26).toFixed(3) + ")"; x.lineWidth = 2 + f * 1.4; arred(x, cx - 199, 86, 398, 318, 27); x.stroke();
+        texto(x, { px: cx, py: 135, txt: i === 0 ? "ANTES" : "DEPOIS", tam: 24, peso: 700, cor: forte ? "#fff" : B.fraco, alin: "center", esp: 3 });
+        for (var j = 0; j < 4; j++) barra(x, { px: cx - 150, py: 190 + j * 48, w: 300, h: 16, k: i === 0 ? .35 + j * .12 : .75 + j * .06, cor: forte ? "#fff" : "rgba(255,255,255,.3)", fundo: "rgba(255,255,255,.14)" });
+        x.restore();
+      });
+      return;
+    }
+    [[a, 290, 0], [b, 790, 1]].forEach(function (par) {
+      var lista = par[0], cx = par[1], ladoB = par[2], f = ladoB ? k : 1 - k * .55, forte = ladoB ? k > .5 : k < .5;
+      var h = Math.min(74, 320 / lista.length), topo = 245 - (lista.length * h) / 2 + h / 2;
+      x.save(); x.globalAlpha = .35 + f * .65;
+      texto(x, { px: cx, py: 60, txt: ladoB ? "DEPOIS" : "ANTES", tam: 23, peso: 700, cor: forte ? "#fff" : B.fraco, alin: "center", esp: 3 });
+      lista.forEach(function (p, i) {
+        var y = topo + i * h, entrou = ladoB ? suave(faixa(t, VIRA + .2 + i * .22, VIRA + .9 + i * .22)) : 1;
+        x.save(); x.globalAlpha = (.35 + f * .65) * (ladoB ? entrou : 1);
+        x.fillStyle = "rgba(255,255,255," + (forte ? .12 : .06).toFixed(2) + ")"; arred(x, cx - 215, y - h / 2 + 5, 430, h - 12, 16); x.fill();
+        x.strokeStyle = "rgba(255,255,255," + (forte ? .26 : .1).toFixed(2) + ")"; x.lineWidth = 2; arred(x, cx - 214, y - h / 2 + 6, 428, h - 14, 15); x.stroke();
+        x.fillStyle = forte ? "#fff" : "rgba(255,255,255,.3)"; x.beginPath(); x.arc(cx - 182, y, 15, 0, 7); x.fill();
+        if (forte && ladoB) certo(x, cx - 182, y, 10, "#16171C");
+        else texto(x, { px: cx - 182, py: y + 1, txt: String(i + 1), tam: 18, peso: 700, cor: ladoB ? "#16171C" : "rgba(0,0,0,.55)", alin: "center" });
+        textoQuebra(x, { px: cx - 152, py: y, txt: p, larg: 356, tam: 23, peso: 500, cor: forte ? "#fff" : B.fraco, alin: "left", alt: 1.15 });
+        x.restore();
+        if (i < lista.length - 1) {
+          x.save(); x.globalAlpha = (.3 + f * .5) * (ladoB ? entrou : 1); x.strokeStyle = B.trilho; x.lineWidth = 3; x.lineCap = "round";
+          x.beginPath(); x.moveTo(cx - 182, y + h / 2 - 7); x.lineTo(cx - 182, y + h / 2 + 5); x.stroke(); x.restore();
+        }
+      });
       x.restore();
     });
+    var corte = a.length - b.length;
+    if (corte > 0) texto(x, { px: VW / 2, py: 460, txt: corte === 1 ? "um passo a menos" : corte + " passos a menos", tam: 23, peso: 600, cor: "#fff", alin: "center", alpha: suave(faixa(t, VIRA + 1.4, VIRA + 2.2)) });
   }
-  var CENAS = { "fluxo-bot": cenaFluxo, "distribuicao-regra": cenaDistrib, "generica": cenaGenerica };
+
+  var TIPOS = { fluxo: cenaFluxo, distribuicao: cenaDistrib, tela: cenaTela, passos: cenaPassos };
+  function cenaDe(cena) {
+    var s = daCena(cena), fn = TIPOS[s.tipo] || cenaPassos;
+    return function (x, t) { fn(x, t, s); };
+  }
 
   function pintar(cv, x, fn) {
     var r = cv.getBoundingClientRect();
@@ -850,7 +1024,7 @@ window.__SOM = "trilha.mp3";
     if (valorP) txt.append(valorP);
     txt.append(base);
     s.append(el("div", { class: "cena" }, estagio), txt);
-    var anim = CENAS[vid.cena] || cenaGenerica;
+    var anim = cenaDe(vid.cena);
     return {
       el: s, dur: DUR.entrega,
       marcas: function (d) { return [[d ? .15 : .4, 79], [d ? .75 : 2.4, 81], [VIRA, 84]]; },
